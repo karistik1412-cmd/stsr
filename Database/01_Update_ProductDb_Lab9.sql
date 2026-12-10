@@ -41,7 +41,23 @@ BEGIN
 END
 ELSE
 BEGIN
-    PRINT N'Таблица [dbo].[Customers] уже существует — данные сохранены.';
+    IF COL_LENGTH(N'dbo.Customers', N'Name') IS NULL
+    BEGIN
+        ALTER TABLE [dbo].[Customers] ADD [Name] NVARCHAR(100) NOT NULL CONSTRAINT [DF_Customers_Name] DEFAULT N'Клиент';
+        IF COL_LENGTH(N'dbo.Customers', N'FullName') IS NOT NULL
+            EXEC(N'UPDATE [dbo].[Customers] SET [Name] = ISNULL(CAST([FullName] AS NVARCHAR(100)), N''Клиент'')');
+        ELSE IF COL_LENGTH(N'dbo.Customers', N'FirstName') IS NOT NULL AND COL_LENGTH(N'dbo.Customers', N'LastName') IS NOT NULL
+            EXEC(N'UPDATE [dbo].[Customers] SET [Name] = LEFT(ISNULL(CAST([FirstName] AS NVARCHAR(50)), N'''') + N'' '' + ISNULL(CAST([LastName] AS NVARCHAR(50)), N''''), 100)');
+        ELSE IF COL_LENGTH(N'dbo.Customers', N'FirstName') IS NOT NULL
+            EXEC(N'UPDATE [dbo].[Customers] SET [Name] = ISNULL(CAST([FirstName] AS NVARCHAR(100)), N''Клиент'')');
+        PRINT N'В таблицу [dbo].[Customers] добавлен столбец [Name].';
+    END
+    IF COL_LENGTH(N'dbo.Customers', N'Email') IS NULL
+    BEGIN
+        ALTER TABLE [dbo].[Customers] ADD [Email] NVARCHAR(150) NOT NULL CONSTRAINT [DF_Customers_Email] DEFAULT N'customer@example.com';
+        PRINT N'В таблицу [dbo].[Customers] добавлен столбец [Email].';
+    END
+    PRINT N'Таблица [dbo].[Customers] уже существует — данные сохранены и столбцы синхронизированы.';
 END
 GO
 
@@ -67,7 +83,15 @@ BEGIN
 END
 ELSE
 BEGIN
-    PRINT N'Таблица [dbo].[Orders] уже существует — данные сохранены.';
+    IF COL_LENGTH(N'dbo.Orders', N'CustomerId') IS NULL
+        ALTER TABLE [dbo].[Orders] ADD [CustomerId] INT NOT NULL CONSTRAINT [DF_Orders_CustomerId] DEFAULT 1;
+    IF COL_LENGTH(N'dbo.Orders', N'Product') IS NULL
+        ALTER TABLE [dbo].[Orders] ADD [Product] NVARCHAR(200) NOT NULL CONSTRAINT [DF_Orders_Product] DEFAULT N'Товар';
+    IF COL_LENGTH(N'dbo.Orders', N'Amount') IS NULL
+        ALTER TABLE [dbo].[Orders] ADD [Amount] DECIMAL(18,2) NOT NULL CONSTRAINT [DF_Orders_Amount] DEFAULT 100.00;
+    IF COL_LENGTH(N'dbo.Orders', N'CreatedAt') IS NULL
+        ALTER TABLE [dbo].[Orders] ADD [CreatedAt] DATETIME2 NOT NULL CONSTRAINT [DF_Orders_CreatedAt] DEFAULT SYSUTCDATETIME();
+    PRINT N'Таблица [dbo].[Orders] уже существует — данные сохранены и столбцы синхронизированы.';
 END
 GO
 
