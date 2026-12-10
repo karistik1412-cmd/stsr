@@ -69,6 +69,7 @@ namespace CustomerOrderApi.Controllers
                 return BadRequest(new { message = $"Клиент с Id={order.CustomerId} не найден в БД." });
             }
 
+            order.Id = 0;
             order.Product = InputSanitizer.SanitizeHtml(order.Product);
             order.CreatedAt = DateTime.UtcNow;
 
