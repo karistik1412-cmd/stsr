@@ -3,9 +3,8 @@ using Microsoft.EntityFrameworkCore;
 namespace CustomerOrderApi.Data
 {
     /// <summary>
-    /// Автоматическое дополнение существующей базы данных SQL Server (ProductDb) недостающими таблицами
-    /// для Лабораторной работы № 9 без удаления и повреждения текущих данных в Customers, Orders и Products.
-    /// Каждая таблица создаётся отдельным SQL-запросом, чтобы не возникало ошибок компиляции батча в T-SQL.
+    /// Автоматическое дополнение существующей базы данных SQL Server недостающими таблицами и столбцами
+    /// для Лабораторной работы № 9 без удаления и повреждения текущих данных.
     /// </summary>
     public static class DatabaseSchemaInitializer
     {
@@ -117,48 +116,87 @@ namespace CustomerOrderApi.Data
                   );
               END;",
 
-            // 8. Customers (создаётся и заполняется только если таблицы ещё нет)
+            // 8. Customers + недостающие столбцы Name / Email (если старая таблица имела другие поля, например FirstName/FullName)
             @"IF OBJECT_ID(N'[dbo].[Customers]', N'U') IS NULL
               BEGIN
                   CREATE TABLE [dbo].[Customers] (
                       [Id] INT IDENTITY(1,1) NOT NULL,
-                      [Name] NVARCHAR(100) NOT NULL,
-                      [Email] NVARCHAR(150) NOT NULL,
+                      [Name] NVARCHAR(100) NOT NULL DEFAULT N'',
+                      [Email] NVARCHAR(150) NOT NULL DEFAULT N'',
                       CONSTRAINT [PK_Customers] PRIMARY KEY ([Id])
                   );
                   EXEC(N'INSERT INTO [dbo].[Customers] ([Name], [Email]) VALUES (N''Иван Иванов'', N''ivan@example.com''), (N''Мария Петрова'', N''maria@example.com'')');
+              END
+              ELSE
+              BEGIN
+                  IF COL_LENGTH(N'dbo.Customers', N'Name') IS NULL
+                  BEGIN
+                      ALTER TABLE [dbo].[Customers] ADD [Name] NVARCHAR(100) NOT NULL CONSTRAINT [DF_Customers_Name] DEFAULT N'Клиент';
+                      IF COL_LENGTH(N'dbo.Customers', N'FullName') IS NOT NULL
+                          EXEC(N'UPDATE [dbo].[Customers] SET [Name] = ISNULL(CAST([FullName] AS NVARCHAR(100)), N''Клиент'')');
+                      ELSE IF COL_LENGTH(N'dbo.Customers', N'FirstName') IS NOT NULL AND COL_LENGTH(N'dbo.Customers', N'LastName') IS NOT NULL
+                          EXEC(N'UPDATE [dbo].[Customers] SET [Name] = LEFT(ISNULL(CAST([FirstName] AS NVARCHAR(50)), N'''') + N'' '' + ISNULL(CAST([LastName] AS NVARCHAR(50)), N''''), 100)');
+                      ELSE IF COL_LENGTH(N'dbo.Customers', N'FirstName') IS NOT NULL
+                          EXEC(N'UPDATE [dbo].[Customers] SET [Name] = ISNULL(CAST([FirstName] AS NVARCHAR(100)), N''Клиент'')');
+                  END;
+
+                  IF COL_LENGTH(N'dbo.Customers', N'Email') IS NULL
+                      ALTER TABLE [dbo].[Customers] ADD [Email] NVARCHAR(150) NOT NULL CONSTRAINT [DF_Customers_Email] DEFAULT N'customer@example.com';
               END;",
 
-            // 9. Orders (создаётся только если таблицы ещё нет)
+            // 9. Orders + недостающие столбцы CustomerId / Product / Amount / CreatedAt
             @"IF OBJECT_ID(N'[dbo].[Orders]', N'U') IS NULL
               BEGIN
                   CREATE TABLE [dbo].[Orders] (
                       [Id] INT IDENTITY(1,1) NOT NULL,
-                      [CustomerId] INT NOT NULL,
-                      [Product] NVARCHAR(200) NOT NULL,
-                      [Amount] DECIMAL(18,2) NOT NULL,
+                      [CustomerId] INT NOT NULL DEFAULT 1,
+                      [Product] NVARCHAR(200) NOT NULL DEFAULT N'Товар',
+                      [Amount] DECIMAL(18,2) NOT NULL DEFAULT 0,
                       [CreatedAt] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-                      CONSTRAINT [PK_Orders] PRIMARY KEY ([Id]),
-                      CONSTRAINT [FK_Orders_Customers_CustomerId] FOREIGN KEY ([CustomerId]) REFERENCES [dbo].[Customers] ([Id]) ON DELETE CASCADE
+                      CONSTRAINT [PK_Orders] PRIMARY KEY ([Id])
                   );
                   CREATE INDEX [IX_Orders_CustomerId] ON [dbo].[Orders] ([CustomerId]);
+              END
+              ELSE
+              BEGIN
+                  IF COL_LENGTH(N'dbo.Orders', N'CustomerId') IS NULL
+                      ALTER TABLE [dbo].[Orders] ADD [CustomerId] INT NOT NULL CONSTRAINT [DF_Orders_CustomerId] DEFAULT 1;
+                  IF COL_LENGTH(N'dbo.Orders', N'Product') IS NULL
+                      ALTER TABLE [dbo].[Orders] ADD [Product] NVARCHAR(200) NOT NULL CONSTRAINT [DF_Orders_Product] DEFAULT N'Товар';
+                  IF COL_LENGTH(N'dbo.Orders', N'Amount') IS NULL
+                  BEGIN
+                      ALTER TABLE [dbo].[Orders] ADD [Amount] DECIMAL(18,2) NOT NULL CONSTRAINT [DF_Orders_Amount] DEFAULT 100.00;
+                      IF COL_LENGTH(N'dbo.Orders', N'TotalAmount') IS NOT NULL
+                          EXEC(N'UPDATE [dbo].[Orders] SET [Amount] = ISNULL(TRY_CAST([TotalAmount] AS DECIMAL(18,2)), 100.00)');
+                  END;
+                  IF COL_LENGTH(N'dbo.Orders', N'CreatedAt') IS NULL
+                  BEGIN
+                      ALTER TABLE [dbo].[Orders] ADD [CreatedAt] DATETIME2 NOT NULL CONSTRAINT [DF_Orders_CreatedAt] DEFAULT SYSUTCDATETIME();
+                      IF COL_LENGTH(N'dbo.Orders', N'OrderDate') IS NOT NULL
+                          EXEC(N'UPDATE [dbo].[Orders] SET [CreatedAt] = ISNULL(TRY_CAST([OrderDate] AS DATETIME2), SYSUTCDATETIME())');
+                  END;
               END;",
 
-            // 10. Products (создаётся и заполняется только если таблицы ещё нет; если нет колонки Category — добавляется)
+            // 10. Products + недостающие столбцы Name / Price / Category
             @"IF OBJECT_ID(N'[dbo].[Products]', N'U') IS NULL
               BEGIN
                   CREATE TABLE [dbo].[Products] (
                       [Id] INT IDENTITY(1,1) NOT NULL,
-                      [Name] NVARCHAR(150) NOT NULL,
-                      [Price] DECIMAL(18,2) NOT NULL,
+                      [Name] NVARCHAR(150) NOT NULL DEFAULT N'Product',
+                      [Price] DECIMAL(18,2) NOT NULL DEFAULT 10.00,
                       [Category] NVARCHAR(100) NOT NULL DEFAULT N'General',
                       CONSTRAINT [PK_Products] PRIMARY KEY ([Id])
                   );
                   EXEC(N'INSERT INTO [dbo].[Products] ([Name], [Price], [Category]) VALUES (N''Laptop'', 1500.00, N''Electronics''), (N''Mouse'', 25.00, N''Accessories''), (N''Keyboard'', 45.00, N''Accessories''), (N''Monitor'', 300.00, N''Electronics'')');
               END
-              ELSE IF COL_LENGTH(N'dbo.Products', N'Category') IS NULL
+              ELSE
               BEGIN
-                  ALTER TABLE [dbo].[Products] ADD [Category] NVARCHAR(100) NOT NULL CONSTRAINT [DF_Products_Category] DEFAULT N'General';
+                  IF COL_LENGTH(N'dbo.Products', N'Name') IS NULL
+                      ALTER TABLE [dbo].[Products] ADD [Name] NVARCHAR(150) NOT NULL CONSTRAINT [DF_Products_Name] DEFAULT N'Product';
+                  IF COL_LENGTH(N'dbo.Products', N'Price') IS NULL
+                      ALTER TABLE [dbo].[Products] ADD [Price] DECIMAL(18,2) NOT NULL CONSTRAINT [DF_Products_Price] DEFAULT 10.00;
+                  IF COL_LENGTH(N'dbo.Products', N'Category') IS NULL
+                      ALTER TABLE [dbo].[Products] ADD [Category] NVARCHAR(100) NOT NULL CONSTRAINT [DF_Products_Category] DEFAULT N'General';
               END;",
 
             // 11. ChatMessages
@@ -206,7 +244,7 @@ namespace CustomerOrderApi.Data
                 await dbContext.Database.ExecuteSqlRawAsync(sql);
             }
 
-            logger.LogInformation("Проверка схемы БД завершена: все таблицы для Лабораторной работы № 9 готовы.");
+            logger.LogInformation("Проверка схемы БД завершена: все таблицы и столбцы для Лабораторной работы № 9 готовы.");
         }
     }
 }
