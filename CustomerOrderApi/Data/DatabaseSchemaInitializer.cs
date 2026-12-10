@@ -142,6 +142,31 @@ namespace CustomerOrderApi.Data
 
                   IF COL_LENGTH(N'dbo.Customers', N'Email') IS NULL
                       ALTER TABLE [dbo].[Customers] ADD [Email] NVARCHAR(150) NOT NULL CONSTRAINT [DF_Customers_Email] DEFAULT N'customer@example.com';
+
+                  -- Делаем лишние старые NOT NULL столбцы (FirstName, LastName, Phone и др.) NULLABLE,
+                  -- чтобы вставка через EF Core (Name, Email) никогда не падала с Cannot insert NULL
+                  DECLARE @sqlCust NVARCHAR(MAX) = N'';
+                  SELECT @sqlCust = @sqlCust + N'ALTER TABLE [dbo].[Customers] ALTER COLUMN [' + c.name + N'] ' +
+                      t.name +
+                      CASE
+                          WHEN t.name IN (N'nvarchar', N'nchar') THEN N'(' + CASE WHEN c.max_length = -1 THEN N'MAX' ELSE CAST(c.max_length / 2 AS NVARCHAR(10)) END + N')'
+                          WHEN t.name IN (N'varchar', N'char', N'varbinary') THEN N'(' + CASE WHEN c.max_length = -1 THEN N'MAX' ELSE CAST(c.max_length AS NVARCHAR(10)) END + N')'
+                          WHEN t.name IN (N'decimal', N'numeric') THEN N'(' + CAST(c.precision AS NVARCHAR(10)) + N',' + CAST(c.scale AS NVARCHAR(10)) + N')'
+                          ELSE N''
+                      END + N' NULL;'
+                  FROM sys.columns c
+                  JOIN sys.types t ON c.user_type_id = t.user_type_id
+                  WHERE c.object_id = OBJECT_ID(N'dbo.Customers')
+                    AND c.is_nullable = 0
+                    AND c.is_identity = 0
+                    AND c.is_computed = 0
+                    AND c.name NOT IN (N'Id', N'Name', N'Email')
+                    AND NOT EXISTS (
+                        SELECT 1 FROM sys.index_columns ic
+                        JOIN sys.indexes i ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+                        WHERE ic.object_id = c.object_id AND ic.column_id = c.column_id AND i.is_primary_key = 1
+                    );
+                  IF LEN(@sqlCust) > 0 EXEC sp_executesql @sqlCust;
               END;",
 
             // 9. Orders + недостающие столбцы CustomerId / Product / Amount / CreatedAt
@@ -175,6 +200,29 @@ namespace CustomerOrderApi.Data
                       IF COL_LENGTH(N'dbo.Orders', N'OrderDate') IS NOT NULL
                           EXEC(N'UPDATE [dbo].[Orders] SET [CreatedAt] = ISNULL(TRY_CAST([OrderDate] AS DATETIME2), SYSUTCDATETIME())');
                   END;
+
+                  DECLARE @sqlOrd NVARCHAR(MAX) = N'';
+                  SELECT @sqlOrd = @sqlOrd + N'ALTER TABLE [dbo].[Orders] ALTER COLUMN [' + c.name + N'] ' +
+                      t.name +
+                      CASE
+                          WHEN t.name IN (N'nvarchar', N'nchar') THEN N'(' + CASE WHEN c.max_length = -1 THEN N'MAX' ELSE CAST(c.max_length / 2 AS NVARCHAR(10)) END + N')'
+                          WHEN t.name IN (N'varchar', N'char', N'varbinary') THEN N'(' + CASE WHEN c.max_length = -1 THEN N'MAX' ELSE CAST(c.max_length AS NVARCHAR(10)) END + N')'
+                          WHEN t.name IN (N'decimal', N'numeric') THEN N'(' + CAST(c.precision AS NVARCHAR(10)) + N',' + CAST(c.scale AS NVARCHAR(10)) + N')'
+                          ELSE N''
+                      END + N' NULL;'
+                  FROM sys.columns c
+                  JOIN sys.types t ON c.user_type_id = t.user_type_id
+                  WHERE c.object_id = OBJECT_ID(N'dbo.Orders')
+                    AND c.is_nullable = 0
+                    AND c.is_identity = 0
+                    AND c.is_computed = 0
+                    AND c.name NOT IN (N'Id', N'CustomerId', N'Product', N'Amount', N'CreatedAt')
+                    AND NOT EXISTS (
+                        SELECT 1 FROM sys.index_columns ic
+                        JOIN sys.indexes i ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+                        WHERE ic.object_id = c.object_id AND ic.column_id = c.column_id AND i.is_primary_key = 1
+                    );
+                  IF LEN(@sqlOrd) > 0 EXEC sp_executesql @sqlOrd;
               END;",
 
             // 10. Products + недостающие столбцы Name / Price / Category
@@ -197,6 +245,29 @@ namespace CustomerOrderApi.Data
                       ALTER TABLE [dbo].[Products] ADD [Price] DECIMAL(18,2) NOT NULL CONSTRAINT [DF_Products_Price] DEFAULT 10.00;
                   IF COL_LENGTH(N'dbo.Products', N'Category') IS NULL
                       ALTER TABLE [dbo].[Products] ADD [Category] NVARCHAR(100) NOT NULL CONSTRAINT [DF_Products_Category] DEFAULT N'General';
+
+                  DECLARE @sqlProd NVARCHAR(MAX) = N'';
+                  SELECT @sqlProd = @sqlProd + N'ALTER TABLE [dbo].[Products] ALTER COLUMN [' + c.name + N'] ' +
+                      t.name +
+                      CASE
+                          WHEN t.name IN (N'nvarchar', N'nchar') THEN N'(' + CASE WHEN c.max_length = -1 THEN N'MAX' ELSE CAST(c.max_length / 2 AS NVARCHAR(10)) END + N')'
+                          WHEN t.name IN (N'varchar', N'char', N'varbinary') THEN N'(' + CASE WHEN c.max_length = -1 THEN N'MAX' ELSE CAST(c.max_length AS NVARCHAR(10)) END + N')'
+                          WHEN t.name IN (N'decimal', N'numeric') THEN N'(' + CAST(c.precision AS NVARCHAR(10)) + N',' + CAST(c.scale AS NVARCHAR(10)) + N')'
+                          ELSE N''
+                      END + N' NULL;'
+                  FROM sys.columns c
+                  JOIN sys.types t ON c.user_type_id = t.user_type_id
+                  WHERE c.object_id = OBJECT_ID(N'dbo.Products')
+                    AND c.is_nullable = 0
+                    AND c.is_identity = 0
+                    AND c.is_computed = 0
+                    AND c.name NOT IN (N'Id', N'Name', N'Price', N'Category')
+                    AND NOT EXISTS (
+                        SELECT 1 FROM sys.index_columns ic
+                        JOIN sys.indexes i ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+                        WHERE ic.object_id = c.object_id AND ic.column_id = c.column_id AND i.is_primary_key = 1
+                    );
+                  IF LEN(@sqlProd) > 0 EXEC sp_executesql @sqlProd;
               END;",
 
             // 11. ChatMessages

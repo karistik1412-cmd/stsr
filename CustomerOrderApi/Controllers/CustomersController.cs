@@ -101,6 +101,9 @@ namespace CustomerOrderApi.Controllers
                 await LogSuspiciousInputAsync("Suspicious Customer Input", $"Подозрительное имя клиента: {customer.Name}");
             }
 
+            // Сбрасываем Id в 0, чтобы SQL Server сам сгенерировал IDENTITY (даже если из Swagger пришло id: 1)
+            customer.Id = 0;
+
             // Экранирование HTML-тегов для защиты от Stored XSS
             customer.Name = InputSanitizer.SanitizeHtml(customer.Name);
 

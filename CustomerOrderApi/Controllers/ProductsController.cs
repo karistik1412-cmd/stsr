@@ -73,6 +73,7 @@ namespace CustomerOrderApi.Controllers
         [HttpPost]
         public async Task<ActionResult<Product>> Create([FromBody] Product product)
         {
+            product.Id = 0;
             product.Name = InputSanitizer.SanitizeHtml(product.Name);
             product.Category = InputSanitizer.SanitizeHtml(product.Category);
 
