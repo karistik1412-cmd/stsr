@@ -5,6 +5,7 @@ namespace CustomerOrderApi.Middleware
     /// <summary>
     /// Middleware измерения времени выполнения HTTP-запросов и установки защитных заголовков от XSS / Clickjacking.
     /// </summary>
+    [DebuggerStepThrough]
     public class TimingMiddleware
     {
         private readonly RequestDelegate _next;

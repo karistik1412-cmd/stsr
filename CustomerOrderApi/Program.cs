@@ -260,12 +260,12 @@ using (var scope = app.Services.CreateScope())
 // === 10. Глобальная обработка ошибок через Middleware с ProblemDetails (Лабораторная № 9) ===
 // Стектрейсы и внутренняя информация скрыты от клиента
 app.UseExceptionHandler("/error");
-app.Map("/error", (HttpContext context) =>
+app.MapMethods("/error", new[] { "GET", "POST", "PUT", "DELETE" }, (HttpContext context) =>
 {
     var feature = context.Features.Get<IExceptionHandlerFeature>();
     return Results.Problem(
-        title: "Произошла ошибка при обработке запроса.",
-        detail: app.Environment.IsDevelopment() ? feature?.Error.Message : "Внутренняя ошибка сервера.",
+        title: "An error occurred while processing your request.",
+        detail: feature?.Error.Message,
         statusCode: StatusCodes.Status500InternalServerError);
 }).AllowAnonymous();
 

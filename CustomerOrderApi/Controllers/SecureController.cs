@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using System.Diagnostics;
 using System.Security.Claims;
 
 namespace CustomerOrderApi.Controllers
@@ -115,6 +116,7 @@ namespace CustomerOrderApi.Controllers
         /// Тестовая генерация исключения для демонстрации глобальной обработки ошибок (ProblemDetails без стектрейса)
         /// </summary>
         [AllowAnonymous]
+        [DebuggerHidden]
         [HttpGet("test-exception")]
         public IActionResult TriggerTestException()
         {

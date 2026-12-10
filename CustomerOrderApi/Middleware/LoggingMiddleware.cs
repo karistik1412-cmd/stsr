@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.RegularExpressions;
 
 namespace CustomerOrderApi.Middleware
@@ -5,6 +6,7 @@ namespace CustomerOrderApi.Middleware
     /// <summary>
     /// Middleware логирования запросов с исключением конфиденциальных данных (паролей, токенов, ключей) из логов (Лабораторная работа № 9).
     /// </summary>
+    [DebuggerStepThrough]
     public class LoggingMiddleware
     {
         private static readonly HashSet<string> SensitiveHeaders = new(StringComparer.OrdinalIgnoreCase)
