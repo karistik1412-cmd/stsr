@@ -33,9 +33,9 @@ BEGIN
         CONSTRAINT [PK_Customers] PRIMARY KEY ([Id])
     );
 
-    INSERT INTO [dbo].[Customers] ([Name], [Email]) VALUES
-        (N'Иван Иванов', N'ivan@example.com'),
-        (N'Мария Петрова', N'maria@example.com');
+    EXEC(N'INSERT INTO [dbo].[Customers] ([Name], [Email]) VALUES
+        (N''Иван Иванов'', N''ivan@example.com''),
+        (N''Мария Петрова'', N''maria@example.com'')');
 
     PRINT N'Создана таблица [dbo].[Customers] и заполнена тестовыми данными.';
 END
@@ -59,9 +59,9 @@ BEGIN
     );
     CREATE INDEX [IX_Orders_CustomerId] ON [dbo].[Orders] ([CustomerId]);
 
-    INSERT INTO [dbo].[Orders] ([CustomerId], [Product], [Amount], [CreatedAt]) VALUES
-        (1, N'Ноутбук', 50000.00, '2025-10-10'),
-        (2, N'Смартфон', 30000.00, '2025-12-10');
+    EXEC(N'INSERT INTO [dbo].[Orders] ([CustomerId], [Product], [Amount], [CreatedAt]) VALUES
+        (1, N''Ноутбук'', 50000.00, ''2025-10-10''),
+        (2, N''Смартфон'', 30000.00, ''2025-12-10'')');
 
     PRINT N'Создана таблица [dbo].[Orders] и заполнена тестовыми данными.';
 END
@@ -81,16 +81,21 @@ BEGIN
         CONSTRAINT [PK_Products] PRIMARY KEY ([Id])
     );
 
-    INSERT INTO [dbo].[Products] ([Name], [Price], [Category]) VALUES
-        (N'Laptop', 1500.00, N'Electronics'),
-        (N'Mouse', 25.00, N'Accessories'),
-        (N'Keyboard', 45.00, N'Accessories'),
-        (N'Monitor', 300.00, N'Electronics');
+    EXEC(N'INSERT INTO [dbo].[Products] ([Name], [Price], [Category]) VALUES
+        (N''Laptop'', 1500.00, N''Electronics''),
+        (N''Mouse'', 25.00, N''Accessories''),
+        (N''Keyboard'', 45.00, N''Accessories''),
+        (N''Monitor'', 300.00, N''Electronics'')');
 
     PRINT N'Создана таблица [dbo].[Products] и заполнена тестовыми данными.';
 END
 ELSE
 BEGIN
+    IF COL_LENGTH(N'dbo.Products', N'Category') IS NULL
+    BEGIN
+        ALTER TABLE [dbo].[Products] ADD [Category] NVARCHAR(100) NOT NULL CONSTRAINT [DF_Products_Category] DEFAULT N'General';
+        PRINT N'В таблицу [dbo].[Products] добавлена колонка [Category].';
+    END
     PRINT N'Таблица [dbo].[Products] уже существует — данные сохранены.';
 END
 GO
