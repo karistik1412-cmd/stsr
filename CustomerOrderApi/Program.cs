@@ -139,11 +139,11 @@ builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo
     {
-        Title = "Customer Order API — Лабораторная работа № 9",
+        Title = "Customer Order API — Лабораторные № 9 и № 10",
         Version = "v1",
-        Description = "API для управления клиентами, заказами и товарами (БД ProductDb на localhost\\SQLEXPRESS). " +
+        Description = "API для управления клиентами, заказами и товарами (БД ProductDb + Docker Compose). " +
                       "Реализована защита от SQL-инъекций, XSS, CSRF, валидация Data Annotations, глобальные фильтры, " +
-                      "глобальная обработка ошибок (ProblemDetails), Rate Limiting (429) и безопасное логирование.",
+                      "глобальная обработка ошибок (ProblemDetails), Rate Limiting (429), безопасное логирование и Docker-контейнеризация.",
         Contact = new OpenApiContact
         {
             Name = "ПолесГУ — Современные технологии серверной разработки",
@@ -219,7 +219,7 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var dbContext = services.GetRequiredService<AppDbContext>();
-        await DatabaseSchemaInitializer.EnsureLab9SchemaAsync(dbContext, logger);
+        await DatabaseSchemaInitializer.EnsureLab9SchemaAsync(dbContext, connectionString, logger);
 
         var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
         var userManager = services.GetRequiredService<UserManager<IdentityUser>>();
@@ -298,8 +298,9 @@ app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 app.MapGet("/status", () => Results.Ok(new
 {
     status = "API is running",
-    lab = "Лабораторная работа № 9 — Защита от SQLi, XSS, CSRF, Data Annotations и фильтры",
-    database = SqlConnectionConfig.DescribeSafe(connectionString)
+    lab = "Лабораторные работы № 9 и № 10 — Безопасность API + Docker Compose",
+    database = SqlConnectionConfig.DescribeSafe(connectionString),
+    runningInContainer = Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true"
 })).AllowAnonymous();
 
 app.Run();
