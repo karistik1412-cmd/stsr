@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace CustomerOrderApi.Data
@@ -308,14 +309,61 @@ namespace CustomerOrderApi.Data
               END;"
         };
 
-        public static async Task EnsureLab9SchemaAsync(AppDbContext dbContext, ILogger logger)
+        public static async Task EnsureLab9SchemaAsync(AppDbContext dbContext, string connectionString, ILogger logger)
         {
-            foreach (var sql in StepCommands)
+            const int maxAttempts = 10;
+            for (var attempt = 1; attempt <= maxAttempts; attempt++)
             {
-                await dbContext.Database.ExecuteSqlRawAsync(sql);
+                try
+                {
+                    await EnsureDatabaseExistsAsync(connectionString, logger);
+
+                    foreach (var sql in StepCommands)
+                    {
+                        await dbContext.Database.ExecuteSqlRawAsync(sql);
+                    }
+
+                    logger.LogInformation("Проверка схемы БД завершена: все таблицы и столбцы для Лабораторных № 9–10 готовы.");
+                    return;
+                }
+                catch (Exception ex) when (attempt < maxAttempts)
+                {
+                    logger.LogWarning(
+                        "Ожидание готовности SQL Server (попытка {Attempt}/{MaxAttempts}): {Message}",
+                        attempt, maxAttempts, ex.Message);
+                    await Task.Delay(TimeSpan.FromSeconds(3));
+                }
+            }
+        }
+
+        private static async Task EnsureDatabaseExistsAsync(string connectionString, ILogger logger)
+        {
+            var builder = new SqlConnectionStringBuilder(connectionString);
+            var targetDb = builder.InitialCatalog;
+            if (string.IsNullOrWhiteSpace(targetDb) || targetDb.Equals("master", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
             }
 
-            logger.LogInformation("Проверка схемы БД завершена: все таблицы и столбцы для Лабораторной работы № 9 готовы.");
+            builder.InitialCatalog = "master";
+            builder.ConnectTimeout = 10;
+
+            await using var conn = new SqlConnection(builder.ConnectionString);
+            await conn.OpenAsync();
+
+            await using var checkCmd = conn.CreateCommand();
+            checkCmd.CommandText = "SELECT DB_ID(@dbName)";
+            checkCmd.Parameters.AddWithValue("@dbName", targetDb);
+            var exists = await checkCmd.ExecuteScalarAsync();
+
+            if (exists == null || exists == DBNull.Value)
+            {
+                var escapedDb = targetDb.Replace("]", "]]");
+                await using var createCmd = conn.CreateCommand();
+                createCmd.CommandText = $"CREATE DATABASE [{escapedDb}];";
+                await createCmd.ExecuteNonQueryAsync();
+                logger.LogInformation("База данных [{Database}] автоматически создана (Docker / SQL Server).", targetDb);
+            }
         }
     }
 }
